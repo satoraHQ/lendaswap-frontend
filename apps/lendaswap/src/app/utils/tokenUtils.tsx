@@ -61,6 +61,7 @@ import { ReactComponent as Usdt } from "../../assets/usdt.svg";
 import { ReactComponent as Usdt0 } from "../../assets/usdt0.svg";
 import { ReactComponent as Wbtc } from "../../assets/wbtc.svg";
 import { ReactComponent as Xaut } from "../../assets/xaut.svg";
+import { ReactComponent as Zero } from "../../assets/zero.svg";
 
 /**
  * Get the full display name for a token (including network)
@@ -190,6 +191,8 @@ export function getTokenNetworkIcon(tokenId: BridgeTokenInfo): ReactElement {
     "988": <NetworkStable variant="branded" size={16} />,
     "4217": <NetworkTempo variant="branded" size={16} />,
     "196": <NetworkXLayer variant="branded" size={16} />,
+    // web3icons has no LayerZero Zero icon; LayerZero emblem from their media kit.
+    "33002": <Zero width={16} height={16} />,
   };
 
   if (chainIcons[tokenId.chain]) {
@@ -350,6 +353,7 @@ const BLOCK_EXPLORERS: Record<string, string> = {
   "988": "https://stable-explorer.com",
   "4217": "https://explore.tempo.xyz",
   "196": "https://www.okx.com/web3/explorer/xlayer",
+  "33002": "https://explorer.evm.zero.layerzero.network",
   // Non-EVM
   Bitcoin: "https://mempool.space",
   Arkade: "https://arkade.space",
