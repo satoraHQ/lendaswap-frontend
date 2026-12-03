@@ -868,9 +868,13 @@ export function HomePage() {
           tokenId: targetAsset.token_id,
         };
 
-        // Lightning addresses / LNURLs are resolved server-side via
-        // LNURL-pay and require `targetAmount` (sats). Arkade / onchain
-        // BTC swaps keep using the user's source-chain USDC amount.
+        // A BOLT11 invoice fixes the payout, so the SDK prices the source
+        // side itself and refuses any amount next to it. Lightning
+        // addresses / LNURLs are resolved server-side via LNURL-pay and
+        // require `targetAmount` (sats). Arkade / onchain BTC swaps keep
+        // using the user's source-chain USDC amount.
+        const isInvoice =
+          isLightning(targetAsset) && isBolt11Invoice(targetAddress);
         const useTargetAmount =
           isLightning(targetAsset) &&
           (isLightningAddress(targetAddress) || isLnurl(targetAddress)) &&
@@ -883,9 +887,11 @@ export function HomePage() {
           // the CCTP-only source and populates `inboundBridgeParams`.
           sourceAsset,
           target: backendTarget,
-          ...(useTargetAmount
-            ? { targetAmount: Number(targetAmount) }
-            : { sourceAmount: Number(sourceAmount) }),
+          ...(isInvoice
+            ? {}
+            : useTargetAmount
+              ? { targetAmount: Number(targetAmount) }
+              : { sourceAmount: Number(sourceAmount) }),
           targetAddress,
           gasless: true,
         });
@@ -929,6 +935,12 @@ export function HomePage() {
         selectedSourceAmount = sourceAmount;
       } else {
         selectedTargetAmount = targetAmount;
+      }
+
+      // A BOLT11 invoice fixes the payout: the SDK refuses a source amount
+      // next to it, whichever side the user edited last.
+      if (isLightning(targetAsset) && isBolt11Invoice(targetAddress)) {
+        selectedSourceAmount = undefined;
       }
 
       // BTC → Arkade backend requires targetAmount (sats_receive).
