@@ -29,7 +29,30 @@ export function formatAmount(
   });
 }
 
-export function getDirectionConfig(swapData: GetSwapResponse): DirectionConfig {
+/**
+ * Sats a Bitcoin claim transaction paid to `address`, from an Esplora
+ * `/api/tx/{txid}` body. `undefined` when nothing in it pays the address.
+ */
+export function claimedSats(
+  tx: { vout?: { scriptpubkey_address?: string; value?: number }[] },
+  address: string,
+): number | undefined {
+  const outputs = (tx.vout ?? []).filter(
+    (o) => o.scriptpubkey_address === address,
+  );
+  if (outputs.length === 0) return undefined;
+  return outputs.reduce((sum, o) => sum + (o.value ?? 0), 0);
+}
+
+/**
+ * @param receivedSats What the claim transaction actually paid the user, net
+ *   of its mining fee. Overrides the quoted `target_amount` (the HTLC
+ *   output, before that fee) for `evm_to_bitcoin`.
+ */
+export function getDirectionConfig(
+  swapData: GetSwapResponse,
+  receivedSats?: number,
+): DirectionConfig {
   const sourceSymbol = swapData.source_token.symbol;
   const targetSymbol = swapData.target_token.symbol;
   const swapDurationSeconds = swapData.created_at
@@ -94,15 +117,27 @@ export function getDirectionConfig(swapData: GetSwapResponse): DirectionConfig {
         swapTxId: swapData.btc_claim_txid,
         tweetText: makeTweet(sent, received),
       };
-    case "evm_to_bitcoin":
+    case "evm_to_bitcoin": {
+      // `target_amount` is the HTLC output; the user's claim pays its own
+      // mining fee out of it, so show what the claim paid once we know it.
+      const net =
+        receivedSats === undefined
+          ? received
+          : formatAmount(
+              receivedSats,
+              swapData.target_token.decimals,
+              displayDecimals(swapData.target_token),
+            );
       return {
         sourceAmount: sent,
-        targetAmount: received,
-        targetAddress: swapData.btc_htlc_address,
+        targetAmount: net,
+        // The user's payout address, not the HTLC it was claimed from.
+        targetAddress: swapData.target_btc_address,
         isLightning: false,
         swapTxId: swapData.btc_claim_txid,
-        tweetText: makeTweet(sent, received),
+        tweetText: makeTweet(sent, net),
       };
+    }
     case "lightning_to_arkade":
       return {
         sourceAmount: sent,

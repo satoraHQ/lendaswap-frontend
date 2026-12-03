@@ -9,9 +9,11 @@ import { Usdt0Details } from "./success/Usdt0Details";
 
 interface SuccessStepProps {
   swapData: GetSwapResponse;
+  /** Last Bitcoin claim this browser broadcast, if any. */
+  claimTxid?: string;
 }
 
-export function SuccessStep({ swapData }: SuccessStepProps) {
+export function SuccessStep({ swapData, claimTxid }: SuccessStepProps) {
   // CCTP source-side inbound swaps have a local session record; if one
   // exists for this swap we render the inbound-specific success view that
   // surfaces the real source chain + burn tx. Takes precedence over the
@@ -32,6 +34,6 @@ export function SuccessStep({ swapData }: SuccessStepProps) {
     case "usdt0":
       return <Usdt0Details swapData={swapData} />;
     default:
-      return <DefaultDetails swapData={swapData} />;
+      return <DefaultDetails swapData={swapData} claimTxid={claimTxid} />;
   }
 }

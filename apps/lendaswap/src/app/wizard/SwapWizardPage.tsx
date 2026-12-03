@@ -722,7 +722,10 @@ export function SwapWizardPage() {
                 claimTxid={swapData.bitcoinClaimBroadcast}
               />
             ) : (
-              <SuccessStep swapData={displaySwapData} />
+              <SuccessStep
+                swapData={displaySwapData}
+                claimTxid={swapData?.bitcoinClaimBroadcast}
+              />
             ))}
 
           {currentStep === "refunded" && (

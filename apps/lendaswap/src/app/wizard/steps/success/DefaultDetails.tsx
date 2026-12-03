@@ -1,10 +1,51 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GetSwapResponse } from "../../../api";
-import { getDirectionConfig, getSwapDisplayInfo } from "./config";
+import { paymentExplorer } from "../../../utils/payExecution";
+import { claimedSats, getDirectionConfig, getSwapDisplayInfo } from "./config";
 import { AddressRow, AmountRow, TxHashRow } from "./DetailRows";
 import { SuccessLayout } from "./SuccessLayout";
 
-export function DefaultDetails({ swapData }: { swapData: GetSwapResponse }) {
+/**
+ * For `evm_to_bitcoin`: what the claim transaction paid the user's address,
+ * read from the explorer. `undefined` until known (or if it can't be read).
+ */
+function useReceivedSats(
+  swapData: GetSwapResponse,
+  claimTxid: string | undefined,
+): number | undefined {
+  const [sats, setSats] = useState<number>();
+  const isEvmToBitcoin = swapData.direction === "evm_to_bitcoin";
+  const address = isEvmToBitcoin ? swapData.target_btc_address : undefined;
+  // A speed-up replaces the claim and the server keeps the first txid, so
+  // prefer this browser's latest broadcast.
+  const txid =
+    claimTxid ?? (isEvmToBitcoin ? swapData.btc_claim_txid : undefined);
+  const explorer = paymentExplorer(swapData.network);
+  useEffect(() => {
+    setSats(undefined);
+    if (!txid || !address) return;
+    let cancelled = false;
+    fetch(`${explorer}/api/tx/${encodeURIComponent(txid)}`)
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((tx) => {
+        if (!cancelled && tx) setSats(claimedSats(tx, address));
+      })
+      .catch((err) => console.error("Failed to load claim tx:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [txid, address, explorer]);
+  return sats;
+}
+
+export function DefaultDetails({
+  swapData,
+  claimTxid,
+}: {
+  swapData: GetSwapResponse;
+  /** Last Bitcoin claim this browser broadcast, if any. */
+  claimTxid?: string;
+}) {
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const handleCopy = async (address: string) => {
     try {
@@ -16,7 +57,8 @@ export function DefaultDetails({ swapData }: { swapData: GetSwapResponse }) {
     }
   };
 
-  const config = getDirectionConfig(swapData);
+  const receivedSats = useReceivedSats(swapData, claimTxid);
+  const config = getDirectionConfig(swapData, receivedSats);
   const { sourceSymbol, targetSymbol, sourceNetwork, targetNetwork } =
     getSwapDisplayInfo(swapData);
 
