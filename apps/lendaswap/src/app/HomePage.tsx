@@ -371,7 +371,10 @@ export function HomePage() {
   }, [swapPairs]);
 
   const allAvailableTokens = useMemo(() => {
-    const btc = maybeAvailableTokens?.btc_tokens || [];
+    // Spark is hidden from the swap form even when the server offers it.
+    const btc = (maybeAvailableTokens?.btc_tokens || []).filter(
+      (t) => String(t.chain).toLowerCase() !== "spark",
+    );
     const evm = maybeAvailableTokens?.evm_tokens || [];
     // Add USDC on all CCTP bridge destination chains (Base, Optimism, etc.)
     // and USDT0 on the LayerZero OFT chains. These builders return
