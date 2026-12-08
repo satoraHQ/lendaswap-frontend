@@ -5,6 +5,7 @@ import {
   CheckCheck,
   Copy,
   Heart,
+  Loader2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -23,6 +24,12 @@ interface SuccessLayoutProps {
   targetChainOverride?: string;
   /** Override source token chain for the network icon (for CCTP-inbound). */
   sourceChainOverride?: string;
+  /**
+   * Payout still in flight (e.g. a CCTP bridge after the claim): swaps the
+   * check mark for a spinner and the "Swap Complete!" copy for `title` and
+   * `subtitle`.
+   */
+  inProgress?: { title: string; subtitle: string };
   children: ReactNode;
 }
 
@@ -34,6 +41,7 @@ export function SuccessLayout({
   targetSymbol,
   targetChainOverride,
   sourceChainOverride,
+  inProgress,
   children,
 }: SuccessLayoutProps) {
   const navigate = useNavigate();
@@ -133,13 +141,21 @@ export function SuccessLayout({
       <div className="p-6">
         <div className="flex flex-col items-center space-y-6">
           {/* Success Icon */}
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-foreground">
-            <Check className="h-8 w-8 text-background" />
-          </div>
+          {inProgress ? (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+              <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
+            </div>
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-foreground">
+              <Check className="h-8 w-8 text-background" />
+            </div>
+          )}
 
           {/* Success Message */}
           <div className="space-y-2 text-center">
-            {isValidSpeedWalletContext() ? (
+            {inProgress ? (
+              <h3 className="text-2xl font-semibold">{inProgress.title}</h3>
+            ) : isValidSpeedWalletContext() ? (
               <h3 className="flex items-center justify-center gap-2 text-2xl font-semibold">
                 Speed <Heart className="h-6 w-6 fill-red-500 text-red-500" />{" "}
                 Satora
@@ -148,7 +164,9 @@ export function SuccessLayout({
               <h3 className="text-2xl font-semibold">Swap Complete!</h3>
             )}
             <p className="text-sm text-muted-foreground">
-              Your {targetSymbol} has been successfully sent to your address
+              {inProgress
+                ? inProgress.subtitle
+                : `Your ${targetSymbol} has been successfully sent to your address`}
             </p>
           </div>
 

@@ -2,19 +2,19 @@ import {
   type CctpChainName,
   type CctpMessageStatus,
   toChain,
+  toChainName,
   trackCctpMessage,
 } from "@satora/swap";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "#/components/ui/button";
 import type { GetSwapResponse } from "../../../api";
+import { CctpBridgeSteps, deriveCctpBridgeSteps } from "./CctpBridgeSteps";
 import {
   getBridgeInfo,
   getDirectionConfig,
   getSwapDisplayInfo,
 } from "./config";
 import { AddressRow, AmountRow, CrossChainStatusRow } from "./DetailRows";
-import { getRangeUsdcUrl } from "./rangeExplorer";
 import { SuccessLayout } from "./SuccessLayout";
 
 export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
@@ -40,6 +40,12 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
   const [cctpAmount, setCctpAmount] = useState<string | null>(null);
   const [cctpFee, setCctpFee] = useState<string | null>(null);
   const [cctpError, setCctpError] = useState<string | null>(null);
+  // Set when the server relayed the mint itself (Polygon, Ethereum).
+  const recordedMintTx =
+    "bridge_target_txid" in swapData
+      ? (swapData.bridge_target_txid ?? null)
+      : null;
+  const [mintTxHash, setMintTxHash] = useState<string | null>(recordedMintTx);
 
   // Once any run reaches COMPLETE the delivery is a settled on-chain fact;
   // a later run erroring (remount, poll timeout, IRIS hiccup) must never
@@ -67,6 +73,7 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
           setCctpStatus("COMPLETE");
           setCctpAmount(result.amount ?? null);
           setCctpFee(result.feeExecuted ?? null);
+          if (result.forwardTxHash) setMintTxHash(result.forwardTxHash);
           setCctpError(null);
         }
       })
@@ -82,8 +89,34 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
 
   // Derive cross-chain status for the shared component. COMPLETE wins over
   // a recorded error: arrival is a settled fact, later tracking noise isn't.
+  // A mint the server already recorded is a settled fact; IRIS lagging
+  // behind it (404 → PENDING) must not regress the display.
+  const effectiveStatus: CctpMessageStatus | null = recordedMintTx
+    ? "COMPLETE"
+    : cctpStatus;
   const bridgeStatusKind: "pending" | "complete" | "error" =
-    cctpStatus === "COMPLETE" ? "complete" : cctpError ? "error" : "pending";
+    effectiveStatus === "COMPLETE"
+      ? "complete"
+      : cctpError
+        ? "error"
+        : "pending";
+
+  const sourceChainId = toChain(bridgeInfo.sourceChainName ?? "Arbitrum");
+  const sourceChainLabel = toChainName(sourceChainId);
+  const targetChainId = toChain(targetNetwork);
+  const steps = deriveCctpBridgeSteps({
+    sourceChain: sourceChainId,
+    targetChain: targetChainId,
+    targetNetwork,
+    burnTxHash: bridgeTxHash,
+    mintTxHash,
+    status: effectiveStatus,
+  });
+  const fmtUsdc = (units: string) =>
+    (Number(units) / 1e6).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    });
 
   const statusText =
     cctpStatus === "CONFIRMING"
@@ -93,20 +126,13 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
         : `Bridging to ${targetNetwork}...`;
 
   const description =
-    cctpStatus === "COMPLETE" ? (
+    effectiveStatus === "COMPLETE" ? (
       <>
         Arrived on {targetNetwork}.
         {cctpAmount && (
           <>
             {" "}
-            Received{" "}
-            {(Number(cctpAmount) / 1e6).toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 6,
-            })}{" "}
-            {targetSymbol}
-            {cctpFee &&
-              ` (fee: ${(Number(cctpFee) / 1e6).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${targetSymbol})`}
+            Received {fmtUsdc(cctpAmount)} {targetSymbol}.
           </>
         )}
       </>
@@ -130,13 +156,21 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
       sourceSymbol={sourceSymbol}
       targetSymbol={targetSymbol}
       targetChainOverride={toChain(targetNetwork)}
+      inProgress={
+        bridgeStatusKind === "complete"
+          ? undefined
+          : {
+              title: `Bridging to ${targetNetwork}…`,
+              subtitle: `Swap done. Circle is moving your ${targetSymbol} to ${targetNetwork}. You can close this page; it arrives on its own.`,
+            }
+      }
     >
       <div className="bg-muted/50 w-full max-w-md space-y-3 rounded-lg p-4">
         <AmountRow label="Amount Sent">
           {config.sourceAmount} {sourceSymbol} on {sourceNetwork}
         </AmountRow>
         <AmountRow label="Amount Received">
-          {cctpStatus !== "COMPLETE" ? (
+          {effectiveStatus !== "COMPLETE" ? (
             <span className="flex items-center gap-1.5">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
               <span className="text-muted-foreground">pending</span>
@@ -166,31 +200,33 @@ export function CctpDetails({ swapData }: { swapData: GetSwapResponse }) {
           />
         )}
 
-        {bridgeTxHash && (
-          <div className="border-border flex flex-col gap-2 border-t pt-2 text-sm">
-            <span className="text-muted-foreground">CCTP Transfer</span>
-            <div className="flex items-center gap-2">
-              <a
-                href={getRangeUsdcUrl(bridgeTxHash)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 break-all font-mono text-xs hover:underline"
-              >
-                View on Range Explorer
-              </a>
-              <div className="flex shrink-0 gap-1">
-                <Button size="icon" variant="ghost" asChild className="h-8 w-8">
-                  <a
-                    href={getRangeUsdcUrl(bridgeTxHash)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </Button>
-              </div>
-            </div>
-          </div>
+        <div className="border-border border-t pt-3">
+          <CctpBridgeSteps
+            swapData={swapData}
+            sourceChain={sourceChainId}
+            sourceNetwork={sourceChainLabel}
+            targetChain={targetChainId}
+            targetNetwork={targetNetwork}
+            sentLabel={`${config.targetAmount} ${targetSymbol}`}
+            receivedLabel={
+              effectiveStatus === "COMPLETE"
+                ? cctpAmount
+                  ? `${fmtUsdc(cctpAmount)} ${targetSymbol}`
+                  : "Delivered"
+                : "Pending"
+            }
+            steps={steps}
+          />
+        </div>
+
+        <AmountRow label="Bridge">Circle CCTP · Fast</AmountRow>
+        {cctpFee && (
+          <AmountRow label="Bridge fee">
+            {fmtUsdc(cctpFee)} {targetSymbol}
+          </AmountRow>
+        )}
+        {bridgeStatusKind === "pending" && (
+          <AmountRow label="Estimated time">~1 min</AmountRow>
         )}
 
         <CrossChainStatusRow
