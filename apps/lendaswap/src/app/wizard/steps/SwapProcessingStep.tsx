@@ -84,6 +84,9 @@ export function SwapProcessingStep({
 }: ConfirmingDepositStepProps) {
   const [copiedTxId, setCopiedTxId] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  // Set when no key of this wallet controls the claim address: no retry here
+  // can claim the swap.
+  const [claimUnreachable, setClaimUnreachable] = useState(false);
   const [retryFeeRate, setRetryFeeRate] = useState("");
   const retryWithFee = async () => {
     const rate = Number(retryFeeRate);
@@ -397,6 +400,15 @@ export function SwapProcessingStep({
           setWalletClaim(true);
           setRetryCount(0);
           hasClaimedRef.current = false;
+          return;
+        }
+        if (
+          error instanceof Error &&
+          error.name === "ClaimAddressNotControlledError"
+        ) {
+          setClaimUnreachable(true);
+          setRetryCount(maxRetries);
+          setClaimError(error.message);
           return;
         }
         console.error(
@@ -1201,7 +1213,7 @@ export function SwapProcessingStep({
               error={claimError}
               swapId={swapId}
             />
-            {retryCount >= maxRetries && (
+            {retryCount >= maxRetries && !claimUnreachable && (
               <Button
                 onClick={handleManualRetry}
                 size="sm"
