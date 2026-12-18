@@ -43,8 +43,8 @@ importers:
   ../client-sdk/ts-pure-sdk:
     dependencies:
       '@arkade-os/sdk':
-        specifier: '>=0.5.5 <0.5.22'
-        version: 0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+        specifier: ^0.5.24
+        version: 0.5.24(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       '@noble/curves':
         specifier: ^2.2.0
         version: 2.2.0
@@ -61,8 +61,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1
       '@scure/btc-signer':
-        specifier: ^2.0.1
-        version: 2.0.1
+        specifier: ^2.4.1
+        version: 2.4.1
       '@zerodev/sdk':
         specifier: ^5.5.0
         version: 5.5.10(viem@2.52.2(bufferutil@4.0.9)(typescript@5.7.3)(utf-8-validate@6.0.6)(zod@3.25.67))
@@ -114,8 +114,8 @@ importers:
   ../client-sdk/ts-sdk/packages/swap:
     dependencies:
       '@arkade-os/sdk':
-        specifier: '>=0.5.5 <0.5.22'
-        version: 0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+        specifier: ^0.5.24
+        version: 0.5.24(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       '@circle-fin/adapter-viem-v2':
         specifier: ^1.8.0
         version: 1.8.2(bufferutil@4.0.9)(typescript@5.7.3)(utf-8-validate@6.0.6)(viem@2.52.2(bufferutil@4.0.9)(typescript@5.7.3)(utf-8-validate@6.0.6)(zod@4.1.12))
@@ -179,8 +179,8 @@ importers:
   apps/lendaswap:
     dependencies:
       '@arkade-os/sdk':
-        specifier: ^0.5.5
-        version: 0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+        specifier: ^0.5.24
+        version: 0.5.24(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       '@circle-fin/adapter-viem-v2':
         specifier: ^1.8.0
         version: 1.8.2(bufferutil@4.0.9)(typescript@5.7.3)(utf-8-validate@6.0.6)(viem@2.52.2(bufferutil@4.0.9)(typescript@5.7.3)(utf-8-validate@6.0.6)(zod@3.25.76))
@@ -484,11 +484,11 @@ packages:
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
     engines: {node: '>=10'}
 
-  '@arkade-os/sdk@0.5.5':
-    resolution: {integrity: sha512-RVOKdYWm+tsz7RaMpmXOzr1sjF7dUtmfvT3jc5sj0+J/b/VrRyCq2bael8ZNncNXulG7aZkpCKfpbNql7ih6Rg==}
+  '@arkade-os/sdk@0.5.24':
+    resolution: {integrity: sha512-4PwpBZI70B8gZwforVAKIe+ExdAveAUae76RorkEgLi1f1IFZlxy6AarFGh9+vah52eiP2LwZS6jhThyjlV6rg==}
     engines: {node: '>=22.13.0 <27'}
     peerDependencies:
-      '@arkade-os/compiler': ^0.1.0-rc.1
+      '@arkade-os/compiler': ^0.1.0 || ^0.2.0
       '@react-native-async-storage/async-storage': '>=1.0.0'
       expo: '>=54.0.0'
       expo-background-task: ~1.0.10 || >=55.0.0
@@ -6792,12 +6792,13 @@ snapshots:
 
   '@alloc/quick-lru@5.2.0': {}
 
-  '@arkade-os/sdk@0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)':
+  '@arkade-os/sdk@0.5.24(bufferutil@4.0.9)(utf-8-validate@6.0.6)':
     dependencies:
       '@bitcoinerlab/descriptors-scure': 3.1.7
       '@marcbachmann/cel-js': 8.0.0
+      '@noble/ciphers': 2.1.1
       '@noble/curves': 2.4.0
-      '@noble/secp256k1': 3.0.0
+      '@noble/hashes': 2.4.0
       '@scure/base': 2.4.0
       '@scure/bip39': 2.4.0
       '@scure/btc-signer': 2.4.1
@@ -9969,7 +9970,7 @@ snapshots:
       '@solana/functional': 5.5.1(typescript@5.7.3)
       '@solana/rpc-subscriptions-spec': 5.5.1(typescript@5.7.3)
       '@solana/subscribable': 5.5.1(typescript@5.7.3)
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
     optionalDependencies:
       typescript: 5.7.3
     transitivePeerDependencies:
@@ -10766,7 +10767,7 @@ snapshots:
       '@walletconnect/jsonrpc-utils': 1.0.8
       '@walletconnect/safe-json': 1.0.2
       events: 3.3.0
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -12326,13 +12327,13 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isomorphic-ws@4.0.1(ws@8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)):
+  isomorphic-ws@4.0.1(ws@8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)):
     dependencies:
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
 
-  isomorphic-ws@5.0.0(ws@8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)):
+  isomorphic-ws@5.0.0(ws@8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)):
     dependencies:
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
 
   isows@1.0.7(ws@8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)):
     dependencies:
@@ -12353,11 +12354,11 @@ snapshots:
       delay: 5.0.0
       es6-promisify: 5.0.0
       eyes: 0.1.8
-      isomorphic-ws: 4.0.1(ws@8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6))
+      isomorphic-ws: 4.0.1(ws@8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6))
       json-stringify-safe: 5.0.1
       stream-json: 1.9.1
       uuid: 8.3.2
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -12519,7 +12520,7 @@ snapshots:
       sharp: 0.34.5
       undici: 7.24.4
       workerd: 1.20260405.1
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - bufferutil
@@ -13397,7 +13398,7 @@ snapshots:
       buffer: 6.0.3
       eventemitter3: 5.0.1
       uuid: 11.1.0
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
     optionalDependencies:
       bufferutil: 4.0.9
       utf-8-validate: 6.0.6
@@ -14288,8 +14289,8 @@ snapshots:
 
   ws-electrumx-client@1.0.5(bufferutil@4.0.9)(utf-8-validate@6.0.6):
     dependencies:
-      isomorphic-ws: 5.0.0(ws@8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6))
-      ws: 8.21.0(bufferutil@4.0.9)(utf-8-validate@6.0.6)
+      isomorphic-ws: 5.0.0(ws@8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6))
+      ws: 8.23.1(bufferutil@4.0.9)(utf-8-validate@6.0.6)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -14303,7 +14304,6 @@ snapshots:
     optionalDependencies:
       bufferutil: 4.0.9
       utf-8-validate: 6.0.6
-    optional: true
 
   xmldoc@2.0.3:
     dependencies:
