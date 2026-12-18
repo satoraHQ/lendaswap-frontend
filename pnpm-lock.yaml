@@ -43,7 +43,7 @@ importers:
   ../client-sdk/ts-pure-sdk:
     dependencies:
       '@arkade-os/sdk':
-        specifier: ^0.5.5
+        specifier: '>=0.5.5 <0.5.22'
         version: 0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       '@noble/curves':
         specifier: ^2.2.0
@@ -114,7 +114,7 @@ importers:
   ../client-sdk/ts-sdk/packages/swap:
     dependencies:
       '@arkade-os/sdk':
-        specifier: ^0.5.5
+        specifier: '>=0.5.5 <0.5.22'
         version: 0.5.5(bufferutil@4.0.9)(utf-8-validate@6.0.6)
       '@circle-fin/adapter-viem-v2':
         specifier: ^1.8.0
