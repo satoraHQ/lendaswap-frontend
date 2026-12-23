@@ -41,7 +41,7 @@ import { arbitrum } from "viem/chains";
 import { readStoredConfirmations } from "./utils/bitcoinConfirmations";
 import { findRecoveryKey } from "./utils/cctpRecoveryKey";
 import { buildEvmSigner } from "./utils/evmSigner";
-import { RPC_OVERRIDES } from "./utils/evmTransport";
+import { PUBLIC_ARBITRUM_RPC, RPC_OVERRIDES } from "./utils/evmTransport";
 import {
   mergePayBackup,
   type PayBackup,
@@ -192,13 +192,15 @@ function apiHeaders(extra?: HeadersInit): HeadersInit {
   return headers;
 }
 
-// Account-abstraction config. Hosted providers may expose chain RPC, bundler,
-// and paymaster on one URL; local E2E splits Anvil RPC from alto bundler.
+// Account-abstraction config. Plain chain reads never go to the bundler URL:
+// it may carry a provider key, and a rotated key fails every read (the
+// provider's 401 has no CORS headers, so the browser reports a CORS error).
+// Local E2E splits Anvil RPC from alto bundler via VITE_AA_RPC_URL.
 const AA_BUNDLER_URL = import.meta.env.VITE_AA_BUNDLER_URL?.trim() || "";
 const AA_RPC_URL =
   import.meta.env.VITE_AA_RPC_URL?.trim() ||
   RPC_OVERRIDES[42161] ||
-  AA_BUNDLER_URL;
+  PUBLIC_ARBITRUM_RPC;
 const AA_POLICY_ID = import.meta.env.VITE_AA_POLICY_ID?.trim() || "";
 // Local stacks only: alto has no paymaster, so the UserOp sender pays its own
 // prefund. Hosted builds leave this unset and rely on the paymaster policy.

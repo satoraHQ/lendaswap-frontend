@@ -81,6 +81,7 @@ import {
   getCctpInboundSession,
   upsertCctpInboundSession,
 } from "../../db";
+import { buildTransport } from "../../utils/evmTransport";
 import {
   displaySourceToken,
   displayTargetToken,
@@ -341,14 +342,11 @@ export function BridgingCctpStep({ swapId, swapData }: BridgingCctpStepProps) {
           ownerPrivateKey: ownerHex,
         });
 
-        // Alchemy RPC (same URL as the bundler) — the public Arbitrum node
-        // strips the revert data the per-call pre-flight needs.
-        const alchemyUrl = import.meta.env.VITE_AA_BUNDLER_URL as
-          | string
-          | undefined;
+        // Plain chain reads go to the public RPCs (or the configured
+        // override), never to the bundler URL.
         const arbPublicClient = createPublicClient({
           chain: arbitrum,
-          transport: http(alchemyUrl),
+          transport: buildTransport(arbitrum),
         });
 
         // `MessageTransmitter.usedNonces(nonce)` is the authoritative "did this

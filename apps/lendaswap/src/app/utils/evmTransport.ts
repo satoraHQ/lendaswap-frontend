@@ -32,6 +32,9 @@ const FALLBACK_RPCS: Record<number, string[]> = {
   31: ["https://public-node.testnet.rsk.co"],
 };
 
+/** Public Arbitrum RPC for plain chain reads (returns revert data, CORS-ok). */
+export const PUBLIC_ARBITRUM_RPC = FALLBACK_RPCS[42161][0];
+
 /** The env vars the RPC overrides are read from. */
 export interface RpcOverrideEnv {
   /** `chainId=url` pairs, comma separated: `137=http://localhost:8545,30=http://localhost:8547`. */
