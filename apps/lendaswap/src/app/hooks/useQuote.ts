@@ -1,6 +1,11 @@
 import type { Chain } from "@satora/swap";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type QuoteResponse } from "../api";
+import {
+  isNetworkError,
+  retryDelayMs,
+  waitForRetry,
+} from "../utils/networkRetry";
 
 export interface UseQuoteParams {
   sourceChain: Chain | undefined;
@@ -34,21 +39,38 @@ export interface RefreshArgs {
   targetAmount?: number;
 }
 
+/**
+ * - `"ready"`: `quote` was priced for exactly these args.
+ * - `"loading"`: no answer for these args yet (not requested, in flight, or
+ *   waiting to retry after a network failure).
+ * - `"failed"`: the server refused these args or errored.
+ */
+export type QuoteStatus = "ready" | "loading" | "failed";
+
 export interface UseQuoteResult {
+  /**
+   * The latest quote for this pair. It may belong to an earlier amount: only
+   * show or use its amounts and fees while `statusOf(args)` is `"ready"`.
+   */
   quote: QuoteResponse | undefined;
-  isLoading: boolean;
+  /** Whether `quote` answers `args` with the current pair and options. */
+  statusOf: (args: RefreshArgs) => QuoteStatus;
   /**
    * Fetch a fresh quote with the given amount. Aborts any in-flight request.
-   * Resolves with the new quote (or `undefined` if the request was aborted or
-   * failed). The result is also stored in the hook's `quote` state.
+   * Without a response (network failure) it keeps retrying until it gets one
+   * or is aborted. Resolves with the new quote (or `undefined` if the request
+   * was aborted or refused). The result is also stored in the hook's `quote`
+   * state.
    */
   refresh: (args: RefreshArgs) => Promise<QuoteResponse | undefined>;
+  /** Abort the request (or its pending retry) that has no answer yet. */
+  cancel: () => void;
 }
 
 /**
  * Owns quote state for a given asset pair. Each call to `refresh` triggers
  * a new fetch with either source_amount or target_amount; in-flight requests
- * are aborted when superseded or when the asset pair changes.
+ * are aborted when superseded, when the asset pair changes or on unmount.
  */
 export function useQuote(params: UseQuoteParams): UseQuoteResult {
   const {
@@ -61,7 +83,8 @@ export function useQuote(params: UseQuoteParams): UseQuoteResult {
     promoCode,
   } = params;
   const [quote, setQuote] = useState<QuoteResponse | undefined>();
-  const [isLoading, setIsLoading] = useState(false);
+  // The last answered request, so callers can tell whose amounts `quote` has.
+  const [answered, setAnswered] = useState<{ key: string; ok: boolean }>();
   const abortRef = useRef<AbortController | null>(null);
   // Dedupe key for the last in-flight or completed request. Prevents firing
   // a duplicate API call when the effect re-runs with identical args
@@ -74,21 +97,48 @@ export function useQuote(params: UseQuoteParams): UseQuoteResult {
   // fetch-started and fetch-settled.
   const quoteRef = useRef<QuoteResponse | undefined>(undefined);
 
+  const cancel = useCallback(() => {
+    if (!abortRef.current) return;
+    abortRef.current.abort();
+    abortRef.current = null;
+    lastRequestKeyRef.current = null;
+  }, []);
+  useEffect(() => cancel, [cancel]);
+
   // Reset state when the asset pair changes so a stale quote from the previous
   // pair doesn't leak through. `bridgeRecipientSetup` flipping doesn't
   // require resetting `quote` — the dedupe key in `refresh` already
-  // includes it, so a fresh fetch fires while the previous (slightly
-  // pessimistic) quote stays on screen.
+  // includes it, so a fresh fetch fires while the previous quote's limits
+  // stay on screen.
   useEffect(() => {
     if (!sourceChain || !sourceToken || !targetChain || !targetToken) {
       return;
     }
-    abortRef.current?.abort();
+    cancel();
     lastRequestKeyRef.current = null;
     quoteRef.current = undefined;
     setQuote(undefined);
-    setIsLoading(false);
-  }, [sourceChain, sourceToken, targetChain, targetToken]);
+    setAnswered(undefined);
+  }, [sourceChain, sourceToken, targetChain, targetToken, cancel]);
+
+  const keyOf = useCallback(
+    (args: RefreshArgs) =>
+      `${sourceChain}|${sourceToken}|${targetChain}|${targetToken}|s=${args.sourceAmount ?? ""}|t=${args.targetAmount ?? ""}|setup=${bridgeRecipientSetup}|ln=${lightningDestination ?? ""}|promo=${promoCode ?? ""}`,
+    [
+      sourceChain,
+      sourceToken,
+      targetChain,
+      targetToken,
+      bridgeRecipientSetup,
+      lightningDestination,
+      promoCode,
+    ],
+  );
+
+  const statusOf = (args: RefreshArgs): QuoteStatus => {
+    if (answered?.key !== keyOf(args)) return "loading";
+    return answered.ok ? "ready" : "failed";
+  };
 
   const refresh = useCallback(
     async (args: RefreshArgs): Promise<QuoteResponse | undefined> => {
@@ -104,7 +154,7 @@ export function useQuote(params: UseQuoteParams): UseQuoteResult {
       // callers re-invoking after a cancelled in-flight request still
       // get the response back and can run their follow-up side-effects
       // (e.g. syncing the opposite amount into UI state).
-      const key = `${sourceChain}|${sourceToken}|${targetChain}|${targetToken}|s=${args.sourceAmount ?? ""}|t=${args.targetAmount ?? ""}|setup=${bridgeRecipientSetup}|ln=${lightningDestination ?? ""}|promo=${promoCode ?? ""}`;
+      const key = keyOf(args);
       if (lastRequestKeyRef.current === key) {
         return quoteRef.current;
       }
@@ -113,37 +163,52 @@ export function useQuote(params: UseQuoteParams): UseQuoteResult {
       abortRef.current?.abort();
       const abort = new AbortController();
       abortRef.current = abort;
-      setIsLoading(true);
+      setAnswered(undefined);
 
-      try {
-        const q = await api.getQuote({
-          lightningDestination,
-          sourceChain,
-          sourceToken,
-          targetChain,
-          targetToken,
-          sourceAmount: args.sourceAmount,
-          targetAmount: args.targetAmount,
-          bridgeRecipientSetup,
-          promoCode,
-        });
-        if (abort.signal.aborted) {
-          return undefined;
-        }
-        quoteRef.current = q;
-        setQuote(q);
-        return q;
-      } catch (err) {
-        // On failure, clear the dedupe key so the next call can retry.
-        lastRequestKeyRef.current = null;
-        if (abort.signal.aborted) {
-          return undefined;
-        }
-        console.error("Quote fetch failed:", err);
-        return undefined;
-      } finally {
-        if (!abort.signal.aborted) {
-          setIsLoading(false);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const q = await api.getQuote({
+            lightningDestination,
+            sourceChain,
+            sourceToken,
+            targetChain,
+            targetToken,
+            sourceAmount: args.sourceAmount,
+            targetAmount: args.targetAmount,
+            bridgeRecipientSetup,
+            promoCode,
+          });
+          if (abort.signal.aborted) {
+            return undefined;
+          }
+          abortRef.current = null;
+          quoteRef.current = q;
+          setQuote(q);
+          setAnswered({ key, ok: true });
+          return q;
+        } catch (err) {
+          if (abort.signal.aborted) {
+            return undefined;
+          }
+          console.error("Quote fetch failed:", err);
+          if (!isNetworkError(err)) {
+            // The server answered. Clear the dedupe key so the next call can
+            // ask again.
+            abortRef.current = null;
+            lastRequestKeyRef.current = null;
+            setAnswered({ key, ok: false });
+            return undefined;
+          }
+          const cameOnline = await waitForRetry(
+            retryDelayMs(attempt),
+            abort.signal,
+          );
+          if (abort.signal.aborted) {
+            return undefined;
+          }
+          // The first request after reconnecting can still fail: start over
+          // with the short delays.
+          if (cameOnline) attempt = -1;
         }
       }
     },
@@ -155,8 +220,9 @@ export function useQuote(params: UseQuoteParams): UseQuoteResult {
       bridgeRecipientSetup,
       lightningDestination,
       promoCode,
+      keyOf,
     ],
   );
 
-  return { quote, isLoading, refresh };
+  return { quote, statusOf, refresh, cancel };
 }

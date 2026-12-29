@@ -275,18 +275,20 @@ export function HomePage() {
   const [searchParams] = useSearchParams();
 
   // Initialize amounts from URL search params (e.g. ?sourceAmount=100&targetAmount=0.005)
-  const [sourceAmount, setSourceAmountState] = useState<number | undefined>(
-    () => {
-      const v = searchParams.get("sourceAmount");
-      return v ? Number(v) : undefined;
-    },
-  );
-  const [targetAmount, setTargetAmountState] = useState<number | undefined>(
-    () => {
-      const v = searchParams.get("targetAmount");
-      return v ? Number(v) : undefined;
-    },
-  );
+  // Only the amount of the last edited field is used as entered; the other
+  // side always comes from the quote (see `sourceAmount`/`targetAmount`).
+  const [enteredSourceAmount, setSourceAmountState] = useState<
+    number | undefined
+  >(() => {
+    const v = searchParams.get("sourceAmount");
+    return v ? Number(v) : undefined;
+  });
+  const [enteredTargetAmount, setTargetAmountState] = useState<
+    number | undefined
+  >(() => {
+    const v = searchParams.get("targetAmount");
+    return v ? Number(v) : undefined;
+  });
   const [isCreatingSwap, setIsCreatingSwap] = useState(false);
 
   const [lastEditedField, setLastEditedField] = useState<
@@ -646,8 +648,9 @@ export function HomePage() {
 
   const {
     quote,
-    isLoading: isLoadingQuote,
+    statusOf: quoteStatusOf,
     refresh: refreshQuote,
+    cancel: cancelQuote,
   } = useQuote({
     sourceChain,
     sourceToken: sourceTokenId,
@@ -669,65 +672,58 @@ export function HomePage() {
   // Create with the code the shown quote was priced with, never another.
   const createPromoCode = quotePromoStale ? undefined : quote?.promo?.code;
 
-  // Debounced quote fetch - fires 800ms after the last amount change.
-  // Uses the user's actual amount so amount-dependent fees (like CCTP bridge
-  // fee) are accurate. When the quote resolves, sync the non-pinned side
-  // from the authoritative response in the same promise chain so there's no
-  // flicker from stale quotes.
-  useEffect(() => {
-    // Determine which side is pinned and what to send.
-    // If neither side has a value, fetch with a small default just to
-    // populate the fees/limits panel (skip syncing the opposite side).
-    let args: RefreshArgs;
-    let syncSide: "source" | "target" | "none";
-    if (lastEditedField === "sourceAsset" && sourceAmount && sourceAmount > 0) {
-      args = { sourceAmount };
-      syncSide = "target";
-    } else if (
-      lastEditedField === "targetAsset" &&
-      targetAmount &&
-      targetAmount > 0
-    ) {
-      args = { targetAmount };
-      syncSide = "source";
-    } else {
-      args = {
+  // Determine which side is pinned and what to send.
+  // If the pinned side has no value, fetch with a small default just to
+  // populate the fees/limits panel; the opposite side then stays empty.
+  const isSourcePinned = lastEditedField === "sourceAsset";
+  const pinnedAmount = isSourcePinned
+    ? enteredSourceAmount
+    : enteredTargetAmount;
+  const hasPinnedAmount = pinnedAmount != null && pinnedAmount > 0;
+  const quoteArgs = useMemo<RefreshArgs>(() => {
+    if (!hasPinnedAmount) {
+      return {
         sourceAmount: isSourceBtc ? 10_000 : 10 ** (sourceDecimals ?? 0),
       };
-      syncSide = "none";
     }
-
-    let cancelled = false;
-    // refresh price after this timer
-    const timer = window.setTimeout(() => {
-      refreshQuote(args).then((q) => {
-        if (cancelled || !q) return;
-        if (syncSide === "target") {
-          const tgt = Number(q.net_target_amount);
-          if (Number.isFinite(tgt)) {
-            setTargetAmountState(tgt);
-          }
-        } else if (syncSide === "source") {
-          const src = Number(q.net_source_amount);
-          if (Number.isFinite(src)) {
-            setSourceAmountState(src);
-          }
-        }
-      });
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    return isSourcePinned
+      ? { sourceAmount: pinnedAmount }
+      : { targetAmount: pinnedAmount };
   }, [
-    sourceAmount,
-    targetAmount,
-    lastEditedField,
+    hasPinnedAmount,
+    isSourcePinned,
+    pinnedAmount,
     isSourceBtc,
     sourceDecimals,
-    refreshQuote,
   ]);
+
+  // The side that isn't pinned comes from the quote, and only while that
+  // quote answers the current input: never an amount from an earlier one.
+  const quoteStatus = quoteStatusOf(quoteArgs);
+  const isQuoteReady = quoteStatus === "ready";
+  const isLoadingQuote =
+    !!sourceAsset && !!targetAsset && quoteStatus === "loading";
+  const quotedAmount = (amount: number | string | undefined) => {
+    if (!isQuoteReady || !hasPinnedAmount || amount == null) return undefined;
+    return Number.isFinite(Number(amount)) ? Number(amount) : undefined;
+  };
+  const sourceAmount = isSourcePinned
+    ? enteredSourceAmount
+    : quotedAmount(quote?.net_source_amount);
+  const targetAmount = isSourcePinned
+    ? quotedAmount(quote?.net_target_amount)
+    : enteredTargetAmount;
+
+  // Debounced quote fetch - fires 300ms after the last amount change.
+  // Uses the user's actual amount so amount-dependent fees (like CCTP bridge
+  // fee) are accurate.
+  useEffect(() => {
+    const timer = window.setTimeout(() => refreshQuote(quoteArgs), 300);
+    return () => {
+      clearTimeout(timer);
+      cancelQuote();
+    };
+  }, [quoteArgs, refreshQuote, cancelQuote]);
 
   // Debounced sync of amounts + address to URL (avoids navigating on every keystroke)
   const { sourceToken: urlSource, targetToken: urlTarget } = params;
@@ -1137,6 +1133,7 @@ export function HomePage() {
     !isAddressValid ||
     isCreatingSwap ||
     quotePromoStale ||
+    !isQuoteReady ||
     isOutOfLimits ||
     insufficientBalance ||
     (!sourceAmount && !targetAmount);
@@ -1273,6 +1270,13 @@ export function HomePage() {
             // Swap source and target tokens + amounts
             setSourceAmountState(targetAmount);
             setTargetAmountState(sourceAmount);
+            // Without a quote only the entered side has an amount: keep it
+            // pinned on its new side.
+            if (isSourcePinned ? targetAmount == null : sourceAmount == null) {
+              setLastEditedField(
+                isSourcePinned ? "targetAsset" : "sourceAsset",
+              );
+            }
             setTargetAddress("");
             navigateToTokens(
               targetAsset,
@@ -1397,7 +1401,13 @@ export function HomePage() {
                 </div>
               </div>
             )}
-            <div className="flex flex-col items-end space-y-1">
+            <div
+              className={
+                quoteStatus === "failed"
+                  ? "hidden"
+                  : "flex flex-col items-end space-y-1"
+              }
+            >
               <button
                 type="button"
                 className="flex items-center gap-0.5 transition-colors hover:text-muted-foreground"
