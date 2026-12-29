@@ -1,8 +1,3 @@
-import { StrictMode } from "react";
-import * as ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router";
-import "@radix-ui/themes/styles.css";
-import { Theme } from "@radix-ui/themes";
 import {
   arbitrum,
   avalanche,
@@ -27,6 +22,9 @@ import { createAppKit } from "@reown/appkit/react";
 import { SolanaAdapter } from "@reown/appkit-adapter-solana";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import * as ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import { fallback, http, type Transport } from "viem";
 import { unstable_connector, WagmiProvider } from "wagmi";
 import { injected } from "wagmi/connectors";
@@ -137,7 +135,7 @@ root.render(
     <BrowserRouter>
       <WagmiProvider config={wagmiAdapter.wagmiConfig}>
         <QueryClientProvider client={queryClient}>
-          <Theme>
+          <div className="radix-themes">
             <ThemeProvider>
               <WalletBridgeProvider>
                 <ArkadeWalletProvider>
@@ -147,7 +145,7 @@ root.render(
                 </ArkadeWalletProvider>
               </WalletBridgeProvider>
             </ThemeProvider>
-          </Theme>
+          </div>
         </QueryClientProvider>
       </WagmiProvider>
     </BrowserRouter>
