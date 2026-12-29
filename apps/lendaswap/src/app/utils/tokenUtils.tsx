@@ -9,7 +9,6 @@ import {
   toChainName,
 } from "@satora/swap";
 import { TokenBTC } from "@web3icons/react";
-import { NetworkIcon, TokenIcon } from "@web3icons/react/dynamic";
 import NetworkAvalanche from "@web3icons/react/icons/networks/NetworkAvalanche";
 import NetworkBase from "@web3icons/react/icons/networks/NetworkBase";
 import NetworkBerachain from "@web3icons/react/icons/networks/NetworkBerachain";
@@ -62,6 +61,18 @@ import { ReactComponent as Usdt0 } from "../../assets/usdt0.svg";
 import { ReactComponent as Wbtc } from "../../assets/wbtc.svg";
 import { ReactComponent as Xaut } from "../../assets/xaut.svg";
 import { ReactComponent as Zero } from "../../assets/zero.svg";
+
+/**
+ * Neutral stand-in for a token or network without an icon below. Icons are
+ * imported one by one: `@web3icons/react/dynamic` bundles the whole icon set.
+ */
+function PlaceholderIcon({ size }: { size: number }): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="currentColor" opacity="0.25" />
+    </svg>
+  );
+}
 
 /**
  * Get the full display name for a token (including network)
@@ -124,13 +135,7 @@ export function getTokenIcon(
     return <TokenBTC height={height} width={width} variant={"branded"} />;
   }
 
-  return (
-    <TokenIcon
-      symbol={tokenId.symbol.toLowerCase()}
-      size={"4rem"}
-      variant={"branded"}
-    />
-  );
+  return <PlaceholderIcon size={64} />;
 }
 
 /**
@@ -199,7 +204,7 @@ export function getTokenNetworkIcon(tokenId: BridgeTokenInfo): ReactElement {
     return chainIcons[tokenId.chain];
   }
 
-  return <NetworkIcon chainId={tokenId.chain} />;
+  return <PlaceholderIcon size={16} />;
 }
 
 /**
