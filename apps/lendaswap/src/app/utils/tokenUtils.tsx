@@ -7,8 +7,7 @@ import {
   type TokenInfo,
   toChain,
   toChainName,
-} from "@satora/swap";
-import { TokenBTC } from "@web3icons/react";
+} from "@satora/swap/light";
 import NetworkAvalanche from "@web3icons/react/icons/networks/NetworkAvalanche";
 import NetworkBase from "@web3icons/react/icons/networks/NetworkBase";
 import NetworkBerachain from "@web3icons/react/icons/networks/NetworkBerachain";
@@ -35,6 +34,7 @@ import NetworkUnichain from "@web3icons/react/icons/networks/NetworkUnichain";
 import NetworkWorld from "@web3icons/react/icons/networks/NetworkWorld";
 import NetworkXdc from "@web3icons/react/icons/networks/NetworkXdc";
 import NetworkXLayer from "@web3icons/react/icons/networks/NetworkXLayer";
+import TokenBTC from "@web3icons/react/icons/tokens/TokenBTC";
 import type { ReactElement } from "react";
 import {
   arbitrum,
@@ -277,7 +277,7 @@ export {
   isEthereumToken,
   isEvmToken,
   isPolygonToken,
-} from "@satora/swap";
+} from "@satora/swap/light";
 
 /**
  * Get the display chain name for a swap's target token.

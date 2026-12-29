@@ -1,4 +1,3 @@
-import { useAppKit } from "@reown/appkit/react";
 import { ChevronDown, Menu, Wallet, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useAccount } from "wagmi";
@@ -12,6 +11,7 @@ import {
 } from "#/components/ui/dropdown-menu";
 import { useArkadeWallet } from "../ArkadeWalletContext";
 import { useNwc } from "../NwcContext";
+import { useAppKit } from "../wallet";
 import {
   ArkadeWalletDialog,
   truncateArkadeAddress,

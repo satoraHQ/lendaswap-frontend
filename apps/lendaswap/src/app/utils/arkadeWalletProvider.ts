@@ -13,7 +13,7 @@
  * `ArkadeWalletContext.tsx`.
  */
 
-import { ArkAddress } from "@arkade-os/sdk";
+import type { ArkAddress } from "@arkade-os/sdk";
 
 // ── window.arkade provider types (from docs.inscrib3.com/provider/typescript)
 
@@ -112,10 +112,11 @@ export function isValidSatsAmount(amount: number): boolean {
  * @param signerPubkeyHex - `signerPubkey` from the Arkade server info. Either
  *   a 33-byte compressed key or a 32-byte x-only key, hex encoded.
  */
-export function arkadeAddressMatchesServer(
+export async function arkadeAddressMatchesServer(
   address: string,
   signerPubkeyHex: string,
-): boolean {
+): Promise<boolean> {
+  const { ArkAddress } = await import("@arkade-os/sdk");
   let decoded: ArkAddress;
   try {
     decoded = ArkAddress.decode(address);

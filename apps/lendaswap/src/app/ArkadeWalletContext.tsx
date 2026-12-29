@@ -1,5 +1,3 @@
-import { RestOperatorProvider } from "@arkade-os/sdk";
-import { isValidArkadeAddress } from "@satora/swap";
 import {
   createContext,
   type ReactNode,
@@ -9,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ARK_SERVER_URL } from "./api";
+import { ARK_SERVER_URL, loadSdk } from "./api";
 import {
   type ArkadeProviderNetworkInfo,
   arkadeAddressMatchesServer,
@@ -80,8 +78,8 @@ const PWA_ADDRESS_STORAGE_KEY = "satora_inscrib3_pwa_address";
 // Server info is fetched once per page load; the signer key does not change.
 let serverSignerPubkeyPromise: Promise<string | null> | null = null;
 function getServerSignerPubkey(): Promise<string | null> {
-  serverSignerPubkeyPromise ??= new RestOperatorProvider(ARK_SERVER_URL)
-    .getInfo()
+  serverSignerPubkeyPromise ??= import("@arkade-os/sdk")
+    .then((sdk) => new sdk.RestOperatorProvider(ARK_SERVER_URL).getInfo())
     .then((info) => info.signerPubkey)
     .catch((err) => {
       console.warn("Failed to fetch Arkade server info:", err);
@@ -97,13 +95,14 @@ function getServerSignerPubkey(): Promise<string | null> {
  * fetched the key check is skipped rather than blocking the user.
  */
 async function assertUsableAddress(address: string): Promise<void> {
+  const { isValidArkadeAddress } = await loadSdk();
   if (!isValidArkadeAddress(address)) {
     throw new Error(`Wallet returned an invalid Arkade address: ${address}`);
   }
   const signerPubkey = await getServerSignerPubkey();
   if (
     signerPubkey !== null &&
-    !arkadeAddressMatchesServer(address, signerPubkey)
+    !(await arkadeAddressMatchesServer(address, signerPubkey))
   ) {
     throw new Error(
       "This wallet is on a different Arkade server than Satora. Switch the wallet's network and reconnect.",
@@ -316,6 +315,7 @@ export function ArkadeWalletProvider({ children }: ArkadeWalletProviderProps) {
   const sendToAddress = useCallback(
     async (to: string, amountSats: number): Promise<string> => {
       setError(null);
+      const { isValidArkadeAddress } = await loadSdk();
       if (!isValidArkadeAddress(to)) {
         throw new Error("Destination is not a valid Arkade address");
       }

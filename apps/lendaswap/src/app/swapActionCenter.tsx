@@ -1,4 +1,4 @@
-import { type BridgeTokenInfo, toChain } from "@satora/swap";
+import { type BridgeTokenInfo, toChain } from "@satora/swap/light";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { api, type StoredSwap, type SwapAction, type SwapActions } from "./api";

@@ -1,4 +1,4 @@
-import { SDK_COMMIT_HASH, SDK_VERSION } from "@satora/swap";
+import { SDK_COMMIT_HASH, SDK_VERSION } from "@satora/swap/light";
 import { useEffect, useState } from "react";
 import { api, type Version } from "../api";
 

@@ -20,30 +20,35 @@ const hex = (bytes: Uint8Array) =>
 const address = new ArkAddress(SERVER_KEY, TAPROOT_KEY, "ark").encode();
 
 describe("arkadeAddressMatchesServer", () => {
-  it("accepts an address issued by the configured server (x-only key)", () => {
-    expect(arkadeAddressMatchesServer(address, hex(SERVER_KEY))).toBe(true);
-  });
-
-  it("accepts a compressed 33-byte signer key", () => {
-    expect(arkadeAddressMatchesServer(address, `02${hex(SERVER_KEY)}`)).toBe(
+  it("accepts an address issued by the configured server (x-only key)", async () => {
+    expect(await arkadeAddressMatchesServer(address, hex(SERVER_KEY))).toBe(
       true,
     );
+  });
+
+  it("accepts a compressed 33-byte signer key", async () => {
     expect(
-      arkadeAddressMatchesServer(address, `03${hex(SERVER_KEY)}`.toUpperCase()),
+      await arkadeAddressMatchesServer(address, `02${hex(SERVER_KEY)}`),
+    ).toBe(true);
+    expect(
+      await arkadeAddressMatchesServer(
+        address,
+        `03${hex(SERVER_KEY)}`.toUpperCase(),
+      ),
     ).toBe(true);
   });
 
-  it("rejects an address from another server", () => {
-    expect(arkadeAddressMatchesServer(address, hex(OTHER_SERVER_KEY))).toBe(
-      false,
-    );
+  it("rejects an address from another server", async () => {
+    expect(
+      await arkadeAddressMatchesServer(address, hex(OTHER_SERVER_KEY)),
+    ).toBe(false);
   });
 
-  it("rejects garbage", () => {
+  it("rejects garbage", async () => {
     expect(
-      arkadeAddressMatchesServer("ark1notanaddress", hex(SERVER_KEY)),
+      await arkadeAddressMatchesServer("ark1notanaddress", hex(SERVER_KEY)),
     ).toBe(false);
-    expect(arkadeAddressMatchesServer(address, "deadbeef")).toBe(false);
+    expect(await arkadeAddressMatchesServer(address, "deadbeef")).toBe(false);
   });
 });
 

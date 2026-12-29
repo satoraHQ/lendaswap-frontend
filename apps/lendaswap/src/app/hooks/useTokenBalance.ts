@@ -1,4 +1,4 @@
-import { isNativeLockTarget, type TokenInfo } from "@satora/swap";
+import { isNativeLockTarget, type TokenInfo } from "@satora/swap/light";
 import { erc20Abi } from "viem";
 import { useAccount, useBalance, useReadContract } from "wagmi";
 import { isEvmToken } from "../utils/tokenUtils";

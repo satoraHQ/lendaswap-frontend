@@ -1,5 +1,4 @@
 import { decode } from "@gandlaf21/bolt11-decode";
-import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import {
   isArkade,
   isBtcOnchain,
@@ -7,11 +6,10 @@ import {
   isLightning,
   isSolanaToken,
   isTronToken,
-  isValidArkadeAddress,
   isValidSolanaAddress,
   isValidTronAddress,
   type TokenInfo,
-} from "@satora/swap";
+} from "@satora/swap/light";
 import { validate as validateBtcAddress } from "bitcoin-address-validation";
 import { isAddress } from "ethers";
 import { Loader2, ScanLine, Wallet, Zap } from "lucide-react";
@@ -28,8 +26,10 @@ import {
 import { hasCameraApi, normalizeScannedText } from "../../utils/qrScan";
 import isValidSpeedWalletContext from "../../utils/speedWallet";
 import { useArkadeWallet } from "../ArkadeWalletContext";
+import { loadSdk } from "../api";
 import { useNwc } from "../NwcContext";
 import { useWalletBridge } from "../WalletBridgeContext";
+import { useAppKit, useSolanaAccount } from "../wallet";
 import { QrScannerDialog } from "./QrScannerDialog";
 
 interface AddressInputProps {
@@ -63,7 +63,7 @@ export function AddressInput({
   // Solflare / Backpack / etc. The address is read-only here (we never
   // sign on Solana ourselves; Circle's forwarder handles the destination
   // mint).
-  const solanaAccount = useAppKitAccount({ namespace: "solana" });
+  const solanaAccount = useSolanaAccount();
   const solanaAddress = solanaAccount.address;
   const isSolanaConnected = solanaAccount.isConnected;
   const [validationError, setValidationError] = useState<string>("");
@@ -222,12 +222,19 @@ export function AddressInput({
         setAddressIsValid(false);
       }
     } else if (isArkade(targetToken)) {
-      if (!isValidArkadeAddress(value)) {
-        setValidationError("Invalid Arkade address");
-        setAddressIsValid(false);
-      } else {
-        setValidationError("");
-      }
+      // Not valid until the SDK's own check has said so.
+      setAddressIsValid(false);
+      setValidationError("");
+      let cancelled = false;
+      loadSdk().then(({ isValidArkadeAddress }) => {
+        if (cancelled) return;
+        const valid = isValidArkadeAddress(value);
+        setValidationError(valid ? "" : "Invalid Arkade address");
+        setAddressIsValid(valid);
+      });
+      return () => {
+        cancelled = true;
+      };
     } else if (isBtcOnchain(targetToken)) {
       if (!validateBtcAddress(value)) {
         setValidationError("Invalid Bitcoin address");

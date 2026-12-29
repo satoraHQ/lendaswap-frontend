@@ -1,4 +1,3 @@
-import { useAppKit } from "@reown/appkit/react";
 import {
   type Asset,
   CCTP_DOMAINS,
@@ -18,7 +17,7 @@ import {
   isValidSolanaAddress,
   type TokenInfo,
   toChainName,
-} from "@satora/swap";
+} from "@satora/swap/light";
 import { ArrowDown, ChevronDown, Loader } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -32,7 +31,7 @@ import {
   isLightningAddress,
   isLnurl,
 } from "../utils/lightningAddress";
-import { api } from "./api";
+import { api, loadSdk } from "./api";
 import { AddressInput } from "./components/AddressInput";
 import { AmountInput } from "./components/AmountInput";
 import { AssetDropDown } from "./components/AssetDropDown";
@@ -63,6 +62,7 @@ import {
   limitSide,
 } from "./utils/swapLimitSide";
 import { formatTokenUrl, isEvmToken, parseUrlToken } from "./utils/tokenUtils";
+import { useAppKit } from "./wallet";
 
 // Build query string from amounts and target address
 function buildQueryParams(
@@ -262,6 +262,10 @@ export function HomePage() {
 
   useEffect(() => {
     document.title = "Satora - Lightning-Fast Bitcoin Atomic Swaps";
+    // Have the deposit page ready before a swap can be created.
+    loadSdk()
+      .then(() => import("./wizard"))
+      .catch(() => {}); // opening the page retries
   }, []);
 
   // Parse URL params like "lightning:btc" or "polygon:0x1234" into {chain, address}

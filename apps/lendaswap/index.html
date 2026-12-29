@@ -71,6 +71,50 @@
       rel="stylesheet"
     />
 
+    <!-- Shown until the app renders -->
+    <style>
+      #root:empty::before {
+        content: "Loading Satora…";
+        position: fixed;
+        inset: 45% 0 auto;
+        text-align: center;
+        font: 500 16px Poppins, sans-serif;
+        color: #808080;
+      }
+    </style>
+
+    <!-- Reload when the connection drops before the app itself has loaded -->
+    <script>
+      {
+        const key = "satora_boot_retries";
+        let failed = false;
+        const onError = async ({ target }) => {
+          const url = target?.src ?? target?.href;
+          if (failed || !String(url).startsWith(`${location.origin}/assets/`))
+            return;
+          failed = true;
+          const tries = Number(sessionStorage.getItem(key));
+          if (tries >= 3) return;
+          sessionStorage.setItem(key, String(tries + 1));
+          const online = () =>
+            fetch("/", { cache: "no-store" }).then(
+              (response) => response.ok,
+              () => false,
+            );
+          while (!(await online()))
+            await new Promise((done) => setTimeout(done, 1000));
+          location.reload();
+        };
+        addEventListener("error", onError, true);
+        addEventListener("load", () => {
+          if (failed) return;
+          // The app is running: from here on it retries its own chunks.
+          removeEventListener("error", onError, true);
+          sessionStorage.removeItem(key);
+        });
+      }
+    </script>
+
     <!-- Structured Data -->
     <script type="application/ld+json">
       {

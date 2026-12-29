@@ -11,7 +11,7 @@ import {
   isTronToken,
   type TokenInfo,
   toChainName,
-} from "@satora/swap";
+} from "@satora/swap/light";
 import NetworkBase from "@web3icons/react/icons/networks/NetworkBase";
 import NetworkOptimism from "@web3icons/react/icons/networks/NetworkOptimism";
 import NetworkSolana from "@web3icons/react/icons/networks/NetworkSolana";

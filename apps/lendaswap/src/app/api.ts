@@ -1,54 +1,41 @@
 // Re-export types from SDK - single source of truth
-import {
-  type Asset,
-  type BitcoinPaymentRequest,
-  type BtcToArkadeSwapResponse,
-  type Chain,
-  CLIENT_AGENT,
-  type ClaimResult,
-  type ContinueRefundedEvmSwapInfo,
-  type ContinueRefundedEvmSwapResult,
-  deriveEvmAddress,
-  type EvmSigner,
-  type GetSwapResponse,
-  IdbSwapStorage,
-  IdbWalletStorage,
-  type LightningSendQuote,
-  type LightningSendSourceChain,
-  PROTOCOL_HEADERS,
-  type TokenInfo as PureTokenInfo,
-  type QuoteResponse,
-  type RecoverAllSwapsResult,
-  type RefundResult,
-  type RifRelayConfig,
+import type {
+  Asset,
+  BitcoinPaymentRequest,
+  BtcToArkadeSwapResponse,
+  Chain,
+  ClaimResult,
+  ContinueRefundedEvmSwapInfo,
+  ContinueRefundedEvmSwapResult,
+  EvmSigner,
+  GetSwapResponse,
+  LightningSendQuote,
+  LightningSendSourceChain,
+  TokenInfo as PureTokenInfo,
+  QuoteResponse,
+  RecoverAllSwapsResult,
+  RefundResult,
+  RifRelayConfig,
   Client as SdkClient,
-  type StatusResponse,
-  type StoredSwap,
-  type SwapAction,
-  type SwapActions,
-  type SwapStatus,
-  type SwapStatusHandler,
-  type TokenId,
-  type TokenInfo,
-  type TokenInfos,
-  type UnsignedPermit2FundingData,
-  type VhtlcAmounts,
+  StatusResponse,
+  StoredSwap,
+  SwapAction,
+  SwapActions,
+  SwapStatus,
+  SwapStatusHandler,
+  TokenId,
+  TokenInfo,
+  TokenInfos,
+  UnsignedPermit2FundingData,
+  VhtlcAmounts,
 } from "@satora/swap";
+import { CLIENT_AGENT, PROTOCOL_HEADERS } from "@satora/swap/light";
 import Dexie from "dexie";
-import { createWalletClient, type Hex, http } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { arbitrum } from "viem/chains";
 import { readStoredConfirmations } from "./utils/bitcoinConfirmations";
 import { findRecoveryKey } from "./utils/cctpRecoveryKey";
-import { buildEvmSigner } from "./utils/evmSigner";
 import { PUBLIC_ARBITRUM_RPC, RPC_OVERRIDES } from "./utils/evmTransport";
-import {
-  mergePayBackup,
-  type PayBackup,
-  validatePayBackup,
-  verifyBackupSwap,
-  withPayRecoveryAddress,
-} from "./utils/payBackup";
+import { loadChunk } from "./utils/loadChunk";
+import type { PayBackup } from "./utils/payBackup";
 import {
   clearPromoCode,
   getPromoCode,
@@ -212,6 +199,37 @@ const AA_ALLOW_SELF_PAID = import.meta.env.VITE_AA_ALLOW_SELF_PAID === "true";
 const EVM_RPC_OVERRIDE: Record<number, string> | null =
   Object.keys(RPC_OVERRIDES).length > 0 ? RPC_OVERRIDES : null;
 
+/**
+ * The SDK, loaded after first paint. It runs the auto-claim worker, so keep
+ * trying for as long as the tab is open. Until it is here no swap action can
+ * be in progress, so replacing a stale tab loses nothing.
+ */
+let sdkPromise: Promise<typeof import("./sdk")> | undefined;
+export function loadSdk() {
+  sdkPromise ??= loadChunk(() => import("./sdk"), {
+    attempts: Number.POSITIVE_INFINITY,
+    mayReload: true,
+  });
+  return sdkPromise;
+}
+
+/**
+ * A read the swap form needs before the SDK has loaded: the request the SDK's
+ * own client sends, retried like a chunk when the connection drops.
+ */
+function bootFetch(path: string): Promise<Response> {
+  return loadChunk(() =>
+    fetch(`${API_BASE_URL}${path}`, { headers: apiHeaders() }),
+  );
+}
+
+async function bootRead<T>(path: string): Promise<T> {
+  const response = await bootFetch(path);
+  if (!response.ok)
+    throw new Error(`Failed to load ${path}: ${response.status}`);
+  return response.json();
+}
+
 // Lazy-initialized SDK client. Cache the in-flight PROMISE, not the built
 // instance: concurrent first callers (app boot fires several api calls at
 // once) must all get the same client, or state bound to one instance — like
@@ -247,9 +265,10 @@ async function withPromoFallback<T>(
 }
 
 async function buildClient(): Promise<SdkClient> {
+  const { Client, IdbSwapStorage, IdbWalletStorage } = await loadSdk();
   const walletStorage = new IdbWalletStorage();
 
-  let builder = SdkClient.builder()
+  let builder = Client.builder()
     .withBaseUrl(API_BASE_URL)
     .withEsploraUrl(ESPLORA_URL)
     .withSignerStorage(walletStorage)
@@ -352,6 +371,7 @@ export const api = {
       requestedAmounts?: string[];
     },
   ): Promise<void> {
+    const { IdbSwapStorage } = await loadSdk();
     const storage = new IdbSwapStorage();
     const latest = await storage.get(id);
     if (!latest?.bitcoinPayout) return;
@@ -376,6 +396,8 @@ export const api = {
     requestedAmounts?: string[],
   ): Promise<PayBackup> {
     const client = await getClients();
+    const { IdbWalletStorage, validatePayBackup, withPayRecoveryAddress } =
+      await loadSdk();
     const stored = await client.getStoredSwap(id);
     const swap = stored ? withPayRecoveryAddress(stored) : null;
     if (!swap?.bitcoinPayout)
@@ -412,6 +434,8 @@ export const api = {
   },
 
   async importPayBackup(input: unknown): Promise<string> {
+    const { mergePayBackup, validatePayBackup, verifyBackupSwap } =
+      await loadSdk();
     const backup = validatePayBackup(input);
     if (backup.network !== (await api.getBitcoinNetwork()))
       throw new Error("This backup belongs to a different Bitcoin network.");
@@ -506,18 +530,19 @@ export const api = {
   },
 
   async getTokens(): Promise<TokenInfos> {
-    const client = await getClients();
-    return await client.getTokens();
+    return bootRead("/tokens");
   },
 
   async getSwapPairs(): ReturnType<SdkClient["getSwapPairs"]> {
-    const client = await getClients();
-    return await client.getSwapPairs();
+    return bootRead("/swap-pairs");
   },
 
   async getStatus(): Promise<StatusResponse> {
-    const client = await getClients();
-    return await client.getStatus();
+    const response = await bootFetch("/status");
+    // 503 carries the same body: the kill switch must be read from it too.
+    if (!response.ok && response.status !== 503)
+      throw new Error(`Failed to get status: ${response.status}`);
+    return response.json();
   },
 
   async getEvmTokens(): Promise<EvmTokensResponse> {
@@ -924,8 +949,7 @@ export const api = {
   },
 
   async getVersion(): Promise<{ tag: string; commit_hash: string }> {
-    const client = await getClients();
-    return await client.getVersion();
+    return bootRead("/version");
   },
 
   async recoverAllSwaps(): Promise<RecoverAllSwapsResult> {
@@ -1023,6 +1047,7 @@ export const api = {
 
   async getCctpRecoveryKey(destination: string) {
     const client = await getClients();
+    const { deriveEvmAddress } = await loadSdk();
     return findRecoveryKey(
       destination,
       client.getEvmDepositorKey(),
@@ -1039,15 +1064,8 @@ export const api = {
   ): Promise<ContinueRefundedEvmSwapInfo> {
     const client = await getClients();
     const { privateKey } = await client.getSwapDepositorKey(swapId);
-    const account = privateKeyToAccount(
-      (privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`) as Hex,
-    );
-    const walletClient = createWalletClient({
-      account,
-      chain: arbitrum,
-      transport: http(AA_RPC_URL || undefined),
-    });
-    const signer = buildEvmSigner(walletClient, arbitrum);
+    const { buildDepositorSigner } = await loadSdk();
+    const signer = buildDepositorSigner(privateKey, AA_RPC_URL || undefined);
     return await client.getRefundedEvmSwapContinuation(swapId, signer);
   },
 
@@ -1057,15 +1075,8 @@ export const api = {
   ): Promise<ContinueRefundedEvmSwapResult> {
     const client = await getClients();
     const { privateKey } = await client.getSwapDepositorKey(swapId);
-    const account = privateKeyToAccount(
-      (privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`) as Hex,
-    );
-    const walletClient = createWalletClient({
-      account,
-      chain: arbitrum,
-      transport: http(AA_RPC_URL || undefined),
-    });
-    const signer = buildEvmSigner(walletClient, arbitrum);
+    const { buildDepositorSigner } = await loadSdk();
+    const signer = buildDepositorSigner(privateKey, AA_RPC_URL || undefined);
     return await client.continueRefundedEvmSwap(swapId, {
       targetAddress,
       signer,

@@ -18,20 +18,20 @@ import { BackupMnemonicDialog } from "./components/BackupMnemonicDialog";
 import { ChatwootWidget } from "./components/ChatwootWidget";
 import { DebugNavigation } from "./components/DebugNavigation";
 import { ImportMnemonicDialog } from "./components/ImportMnemonicDialog";
-import { LandingSection } from "./components/LandingSection";
 import { VersionFooter } from "./components/VersionFooter";
 import { HomePage } from "./HomePage";
 import {
   CctpRecoveryPage,
   ContinueRefundedSwapPage,
+  LandingSection,
+  PayPage,
   RefundPage,
   SwapsPage,
+  SwapWizardPage,
   TermsOfServicePage,
   TrackPage,
-} from "./pages";
-import { PayPage } from "./pages/PayPage";
+} from "./lazyPages";
 import { startSwapActionCenter } from "./swapActionCenter";
-import { SwapWizardPage } from "./wizard";
 
 const SWAP_CARD_GLOW_STYLE = {
   background:

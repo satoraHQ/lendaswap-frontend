@@ -1,4 +1,4 @@
-import { isNativeLockTarget, type TokenInfo } from "@satora/swap";
+import { isNativeLockTarget, type TokenInfo } from "@satora/swap/light";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { erc20Abi } from "viem";
