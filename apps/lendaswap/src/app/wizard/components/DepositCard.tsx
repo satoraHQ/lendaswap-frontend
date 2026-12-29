@@ -3,6 +3,7 @@ import { ArrowRight, CheckCheck, Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { getTokenIcon, getTokenNetworkIcon } from "../../utils/tokenUtils";
 import { useCopyToClipboard } from "./useCopyToClipboard";
+import { WaitingDot } from "./WaitingDot";
 
 function TokenBadge({ token }: { token: TokenInfo }) {
   return (
@@ -67,7 +68,7 @@ export function DepositCard({
               <Copy className="h-3 w-3" />
             )}
           </button>
-          <div className="h-2 w-2 rounded-full bg-primary/50 animate-pulse" />
+          <WaitingDot />
         </div>
       </div>
 

@@ -41,6 +41,7 @@ import {
   isNativeLockSwap,
 } from "../../utils/tokenUtils";
 
+import { WaitingDot } from "../components/WaitingDot";
 import { WalletPaidClaim } from "../components/WalletPaidClaim";
 
 /** Directions where the user sends BTC and receives EVM tokens (auto-claim applies) */
@@ -869,7 +870,8 @@ export function SwapProcessingStep({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/50 bg-card/80 shadow-xl backdrop-blur-sm">
+    // No backdrop blur here: the step spinner would redo it on every frame.
+    <div className="overflow-hidden rounded-2xl border border-border/50 bg-card/80 shadow-xl">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border/50 bg-muted/30 px-6 py-4">
         <div className="flex items-center gap-2">
@@ -903,7 +905,7 @@ export function SwapProcessingStep({
               <Copy className="h-3 w-3" />
             )}
           </button>
-          <div className="h-2 w-2 animate-pulse rounded-full bg-primary/50" />
+          <WaitingDot />
         </div>
       </div>
 

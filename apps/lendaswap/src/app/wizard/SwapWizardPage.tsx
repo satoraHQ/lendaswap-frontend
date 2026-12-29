@@ -23,6 +23,7 @@ import { SupportErrorBanner } from "../components/SupportErrorBanner";
 import { db } from "../db";
 import { useDerivedSwapActions } from "../swapActionCenter";
 import { assertNever } from "../utils/assertNever";
+import { WaitingDot } from "./components/WaitingDot";
 import { PayFundingLayout } from "./PayFundingLayout";
 import { payFundingExpired, showReportedFunding } from "./payFundingState";
 import {
@@ -583,7 +584,7 @@ export function SwapWizardPage() {
                 <code className="flex-1 font-mono text-xs text-foreground">
                   {displaySwapData.id}
                 </code>
-                <div className="h-2 w-2 animate-pulse rounded-full bg-primary/50" />
+                <WaitingDot />
               </div>
 
               <div className="space-y-4 p-6">
@@ -633,7 +634,7 @@ export function SwapWizardPage() {
                   <code className="flex-1 font-mono text-xs text-foreground">
                     {displaySwapData.id}
                   </code>
-                  <div className="h-2 w-2 animate-pulse rounded-full bg-primary/50" />
+                  <WaitingDot />
                 </div>
 
                 <div className="space-y-4 p-6">
